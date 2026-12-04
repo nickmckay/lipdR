@@ -11,9 +11,17 @@
 #' @param name Character. Compilation name to match (case-insensitive, partial match).
 #' @param version Optional. A version to compare compilation membership against. When
 #'   `NULL` (default), entries are matched on `name` only.
+#'   Versions may separate their parts with ".", "_" or "-" (LiPDverse writes them
+#'   as "0_10_1"), so `"0_10_1"` and `"0.10.1"` are the same version.
 #' @param version.op Character. Comparison operator applied to `version`; one of
 #'   `">="` (default), `">"`, `"=="`, `"<="`, `"<"`. For example, `version = "2",
 #'   version.op = ">="` keeps entries in version 2 or greater of the compilation.
+#' @param whole.dataset Logical. Compilation membership is tagged on individual
+#'   columns, usually the measured variables, so a dataset's depth, age and
+#'   uncertainty columns are often untagged and are dropped by default (`FALSE`).
+#'   With `TRUE`, every entry of a dataset is kept if any of its entries matches.
+#'   Entries are in the same dataset when they share a `datasetId`, or share a
+#'   `dataSetName` when either of them has no `datasetId`.
 #' @return A filtered object of the same class as `ts` (list in, list out; tibble in,
 #'   tibble out).
 #' @export
@@ -24,8 +32,10 @@
 #' filterByCompilation(ts, "Temp12k")
 #' # only version 1.0.0 or greater
 #' filterByCompilation(ts, "Temp12k", version = "1.0.0", version.op = ">=")
+#' # every dataset in the current version, with its depth, age and other columns
+#' filterByCompilation(ts, "Temp12k", version = "1_0_0", whole.dataset = TRUE)
 #' }
-filterByCompilation <- function(ts, name, version = NULL, version.op = ">="){
+filterByCompilation <- function(ts, name, version = NULL, version.op = ">=", whole.dataset = FALSE){
   isTibble <- is.lipdTsTibble(ts)
   tsList <- as.lipdTs(ts)
 
@@ -36,6 +46,23 @@ filterByCompilation <- function(ts, name, version = NULL, version.op = ">="){
   keep <- vapply(tsList, function(entry){
     entry_in_compilation(entry, name, version, cmp)
   }, logical(1))
+
+  if(isTRUE(whole.dataset) && any(keep)){
+    first_string <- function(x){
+      x <- unlist(x)
+      if(length(x) == 0 || is.na(x[1]) || !nzchar(x[1])) NA_character_ else as.character(x[1])
+    }
+    ids <- vapply(tsList, function(entry) first_string(entry[["datasetId"]]), character(1))
+    dsn <- vapply(tsList, function(entry) first_string(entry[["dataSetName"]]), character(1))
+    # same dataset: the same datasetId, or the same dataSetName when either
+    # entry has no datasetId (two different known ids stay distinct)
+    memberIds <- unique(ids[keep & !is.na(ids)])
+    memberNames <- unique(dsn[keep & !is.na(dsn)])
+    memberNamesNoId <- unique(dsn[keep & is.na(ids) & !is.na(dsn)])
+    sameId <- !is.na(ids) & ids %in% memberIds
+    sameName <- !is.na(dsn) & ifelse(is.na(ids), dsn %in% memberNames, dsn %in% memberNamesNoId)
+    keep <- keep | sameId | sameName
+  }
 
   out <- structure(tsList[keep], class = c("lipd_ts", class(list())))
   if(isTibble){
@@ -84,9 +111,9 @@ entry_in_compilation <- function(entry, name, version, cmp){
 #' @return logical: TRUE if any recorded version satisfies cmp(recorded, target)
 compilation_version_matches <- function(cv, version, cmp){
   cv <- unlist(cv)
-  target <- tryCatch(numeric_version(as.character(version)), error = function(e) NA)
+  target <- as_compilation_version(version)
   for(v in cv){
-    recorded <- tryCatch(numeric_version(as.character(v)), error = function(e) NA)
+    recorded <- as_compilation_version(v)
     if(!is.na(recorded) && !is.na(target)){
       if(isTRUE(cmp(recorded, target))){
         return(TRUE)
@@ -96,4 +123,11 @@ compilation_version_matches <- function(cv, version, cmp){
     }
   }
   return(FALSE)
+}
+
+# a compilation version as numeric_version, accepting "_" or "-" between parts
+# (LiPDverse writes "0_10_1"); NA when it is not a version
+as_compilation_version <- function(v){
+  v <- gsub("[_-]", ".", trimws(as.character(v)))
+  tryCatch(numeric_version(v), error = function(e) NA)
 }

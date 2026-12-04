@@ -34,8 +34,12 @@ scope counts as "climate". NULL (default) considers all.}
   * "all": it has interpretations (within `scope`), and all of them match
   * "none": no interpretation matches (timeseries without
     interpretations are kept)
-  * "primary": the top interpretation matches: the lowest `rank` where
-    ranks are given, otherwise the lowest number
+  * "primary": the top interpretation of a scope matches. Ranks restart in
+    each scope (a record can have a climate rank 1 and an isotope rank 1),
+    so the top interpretation is found within each scope: the lowest
+    `rank`, with ties and unranked interpretations ordered by number.
+    With `scope = NULL`, a timeseries is kept if the top interpretation of
+    any of its scopes matches; give `scope` to ask about one scope only.
 
   For AND across interpretations ("a temperature and a precipitation
   interpretation"), call the function twice.}

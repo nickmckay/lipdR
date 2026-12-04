@@ -689,6 +689,15 @@ extract_geo=function(L,root){
 }
 
 #' Split interpretation by scope
+#' @description Renames `interpretationN_*` fields to `<scope>InterpretationN_*`
+#'   (e.g. `climateInterpretation1_variable`, `isotopeInterpretation1_variable`),
+#'   numbering the interpretations of each scope by their position within that
+#'   scope. A missing scope counts as "climate".
+#'
+#'   The number is the interpretation's position, not its importance: it is not
+#'   reordered by `rank`. Rank is carried through unchanged as its own field
+#'   (`climateInterpretation2_rank`), so an interpretation curated second with
+#'   rank 1 stays `climateInterpretation2`.
 #' @export
 #' @param TS a lipd_ts object
 #' @import stringr

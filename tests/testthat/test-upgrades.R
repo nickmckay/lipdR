@@ -169,6 +169,66 @@ test_that("filterByCompilation filters by name and version", {
   expect_length(filterByCompilation(ts, "none"), 0)
 })
 
+test_that("filterByCompilation compares LiPDverse underscore versions", {
+  expect_true(lipdR:::compilation_version_matches("0_10_1", "0_10_0", `>=`))
+  expect_true(lipdR:::compilation_version_matches("0_10_1", "0_9_0", `>`))
+  expect_true(lipdR:::compilation_version_matches("0_10_1", "0.10.1", `==`))
+  expect_false(lipdR:::compilation_version_matches("0_9_5", "0_10_0", `>=`))
+  expect_true(lipdR:::compilation_version_matches(c("0_8_0", "0_10_1"), "0_10_0", `>=`))
+  # not a version: falls back to an exact match
+  expect_true(lipdR:::compilation_version_matches("beta", "beta", `>=`))
+  expect_false(lipdR:::compilation_version_matches("beta", "0_1_0", `>=`))
+})
+
+test_that("filterByCompilation whole.dataset keeps a member dataset's other columns", {
+  mk <- function(vn, ds, id = NULL, ver = NULL){
+    e <- list(dataSetName = ds, paleoData_variableName = vn, paleoData_values = 1:3,
+              paleoData_TSid = paste0(ds, vn), mode = "paleo")
+    if(!is.null(id)) e$datasetId <- id
+    if(!is.null(ver)){
+      e[["inCompilation1_compilationName"]] <- "Temp12k"
+      e[["inCompilation1_compilationVersion"]] <- ver
+    }
+    e
+  }
+  ts <- structure(list(
+    mk("d18O", "A", "idA", "1_0_1"), mk("depth", "A", "idA"), mk("age", "A", "idA"),
+    mk("SST", "B", "idB", "0_9_0"), mk("depth", "B", "idB"),
+    mk("Mg", "C", NULL, "1_0_1"), mk("depth", "C"),
+    mk("depth", "D")
+  ), class = c("lipd_ts", "list"))
+  tsid <- function(x) vapply(x, function(e) e$paleoData_TSid, character(1))
+
+  expect_equal(tsid(filterByCompilation(ts, "Temp12k", version = "1_0_0")), c("Ad18O", "CMg"))
+  expect_equal(tsid(filterByCompilation(ts, "Temp12k", version = "1_0_0", whole.dataset = TRUE)),
+               c("Ad18O", "Adepth", "Aage", "CMg", "Cdepth"))
+  expect_length(filterByCompilation(ts, "Temp12k", whole.dataset = TRUE), 7)
+  tib <- filterByCompilation(as.lipdTsTibble(ts), "Temp12k", version = "1_0_0", whole.dataset = TRUE)
+  expect_true(is.lipdTsTibble(tib))
+  expect_equal(nrow(tib), 5)
+})
+
+test_that("whole.dataset matches by name when only one of the entries has an id", {
+  mk <- function(vn, ds, id = NULL, ver = NULL){
+    e <- list(dataSetName = ds, paleoData_variableName = vn, paleoData_values = 1:3,
+              paleoData_TSid = paste0(ds, vn, if(is.null(id)) "" else id), mode = "paleo")
+    if(!is.null(id)) e$datasetId <- id
+    if(!is.null(ver)){
+      e[["inCompilation1_compilationName"]] <- "Temp12k"
+      e[["inCompilation1_compilationVersion"]] <- ver
+    }
+    e
+  }
+  ts <- structure(list(
+    mk("d18O", "A", "idA", "1_0_1"), mk("depth", "A"),      # member has an id, depth doesn't
+    mk("Mg", "B", NULL, "1_0_1"), mk("depth", "B", "idB"),  # member has no id, depth does
+    mk("depth", "A", "idOther")                             # same name, different known id
+  ), class = c("lipd_ts", "list"))
+  tsid <- function(x) vapply(x, function(e) e$paleoData_TSid, character(1))
+  expect_equal(tsid(filterByCompilation(ts, "Temp12k", whole.dataset = TRUE)),
+               c("Ad18OidA", "Adepth", "BMg", "BdepthidB"))
+})
+
 test_that("print/summary work when a paleoData object has no measurement table", {
   L <- readLipd(test_path("ODP1098B13.lpd"))
   L$paleoData[[1]]$measurementTable <- NULL

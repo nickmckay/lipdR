@@ -1,3 +1,10 @@
+# lipdR 0.8.5
+
+* `filterByCompilation()`: version comparisons now work with LiPDverse versions such as "0_10_1". Underscores and hyphens are read as dots, so `version = "0_10_0", version.op = ">="` keeps version 0_10_1. Before, these versions weren't recognised as versions, and every operator acted like `==`.
+* `filterByCompilation()` has a new `whole.dataset` argument. Compilation membership is tagged on individual columns, usually the measured variables, so a member dataset's depth, age and uncertainty columns were dropped. With `whole.dataset = TRUE`, every column of a dataset is kept if any of its columns matches (datasets are matched by `datasetId`, or by `dataSetName` when there is none).
+* `filterByInterpretation(match = "primary")` finds the top interpretation within each scope. Ranks restart in each scope, so a climate rank 1 and an isotope rank 1 used to compete, and the one with the lower number won. With `scope = NULL`, a timeseries is kept if the top interpretation of any of its scopes matches. Ties within a scope go to the lower number.
+* `splitInterpretationByScope()` now documents that it numbers interpretations by their position within each scope, matching the QC sheet, and does not reorder them by `rank`, which is kept as its own field.
+
 # lipdR 0.8.4
 
 * New `filterByInterpretation()` keeps timeseries whose interpretations match a set of conditions, on a TS list, a ts-tibble or a long ts-tibble. Conditions are checked within each interpretation, so `variable = "temperature", seasonality = "annual"` needs one interpretation that is both. Named arguments match any of their values (ignoring case); unnamed R expressions allow OR across fields. `scope` limits which interpretations count (a missing scope counts as "climate"), and `match` chooses whether any, all, none, or only the primary (lowest rank, else first) interpretation must match. Call it twice for AND across interpretations.
