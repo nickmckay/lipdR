@@ -75,9 +75,28 @@ test_that("match = all, none and primary", {
                c("TS1", "TS3", "TS5"))
   expect_equal(ids(filterByInterpretation(ts, variable = "temperature", match = "none")), "TS4")
   expect_equal(ids(filterByInterpretation(ts, scope = "isotope", match = "none")), c("TS1", "TS2", "TS4", "TS5"))
-  # TS3's temperature interpretation is number 2 but rank 1; TS5's is number 10
+  # TS3's temperature interpretation is number 2 but rank 1. TS5's is number
+  # 10, but it is TS5's only climate interpretation, so it is primary in its scope
   expect_equal(ids(filterByInterpretation(ts, variable = "temperature", match = "primary")),
-               c("TS1", "TS2", "TS3"))
+               c("TS1", "TS2", "TS3", "TS5"))
+  expect_equal(ids(filterByInterpretation(ts, variable = "temperature", scope = "climate", match = "primary")),
+               c("TS1", "TS2", "TS3", "TS5"))
+  # TS2's primary climate interpretation is temperature, not precipitation
+  expect_equal(ids(filterByInterpretation(ts, variable = "precipitation", match = "primary")), character(0))
+})
+
+test_that("primary is resolved within each scope, ties broken by number", {
+  e <- list(dataSetName = "ds", paleoData_TSid = "TSa", paleoData_variableName = "d18O",
+            paleoData_values = 1:3, mode = "paleo",
+            interpretation1_variable = "precipitationIsotope", interpretation1_scope = "isotope", interpretation1_rank = 1,
+            interpretation2_variable = "temperature", interpretation2_scope = "climate", interpretation2_rank = 1,
+            interpretation3_variable = "precipitation", interpretation3_scope = "climate", interpretation3_rank = 1)
+  ts <- structure(list(e), class = c("lipd_ts", "list"))
+  # isotope rank 1 and climate rank 1 don't compete
+  expect_equal(ids(filterByInterpretation(ts, variable = "temperature", match = "primary")), "TSa")
+  expect_equal(ids(filterByInterpretation(ts, variable = "precipitationIsotope", match = "primary")), "TSa")
+  # two climate interpretations both rank 1: the first one is primary
+  expect_equal(ids(filterByInterpretation(ts, variable = "precipitation", match = "primary")), character(0))
 })
 
 test_that("chaining gives AND across interpretations", {
@@ -102,7 +121,7 @@ test_that("works on ts-tibbles and keeps the class", {
   long <- tidyTs(ts, age.var = "age")
   outl <- filterByInterpretation(long, variable = "temperature", match = "primary")
   expect_equal(class(outl), class(long))
-  expect_equal(sort(unique(outl$paleoData_TSid)), c("TS1", "TS2", "TS3"))
+  expect_equal(sort(unique(outl$paleoData_TSid)), c("TS1", "TS2", "TS3", "TS5"))
 })
 
 test_that("split and combine handle 10+ interpretations and other scopes", {
@@ -116,4 +135,19 @@ test_that("split and combine handle 10+ interpretations and other scopes", {
   c5 <- combineInterpretationByScope(s)[[5]]
   it <- getInterpretations(structure(list(c5), class = c("lipd_ts", "list")))
   expect_setequal(paste(it$scope, it$variable), c("climate temperature", "environment salinity"))
+})
+
+test_that("split numbers by position within scope and keeps rank unchanged", {
+  e <- list(dataSetName = "ds", paleoData_TSid = "TSa", paleoData_variableName = "d18O",
+            paleoData_values = 1:3, mode = "paleo",
+            interpretation1_variable = "precipitationIsotope", interpretation1_scope = "isotope", interpretation1_rank = 1,
+            interpretation2_variable = "precipitation", interpretation2_scope = "climate", interpretation2_rank = 2,
+            interpretation3_variable = "temperature", interpretation3_scope = "climate", interpretation3_rank = 1)
+  s <- splitInterpretationByScope(structure(list(e), class = c("lipd_ts", "list")))[[1]]
+  # temperature is the second climate interpretation, ranked 1: it stays number 2
+  expect_equal(s$climateInterpretation1_variable, "precipitation")
+  expect_equal(s$climateInterpretation1_rank, 2)
+  expect_equal(s$climateInterpretation2_variable, "temperature")
+  expect_equal(s$climateInterpretation2_rank, 1)
+  expect_equal(s$isotopeInterpretation1_rank, 1)
 })

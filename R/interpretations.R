@@ -123,8 +123,12 @@ normalize_interp <- function(x){
 #'   * "all": it has interpretations (within `scope`), and all of them match
 #'   * "none": no interpretation matches (timeseries without
 #'     interpretations are kept)
-#'   * "primary": the top interpretation matches: the lowest `rank` where
-#'     ranks are given, otherwise the lowest number
+#'   * "primary": the top interpretation of a scope matches. Ranks restart in
+#'     each scope (a record can have a climate rank 1 and an isotope rank 1),
+#'     so the top interpretation is found within each scope: the lowest
+#'     `rank`, with ties and unranked interpretations ordered by number.
+#'     With `scope = NULL`, a timeseries is kept if the top interpretation of
+#'     any of its scopes matches; give `scope` to ask about one scope only.
 #'
 #'   For AND across interpretations ("a temperature and a precipitation
 #'   interpretation"), call the function twice.
@@ -193,9 +197,12 @@ filterByInterpretation <- function(ts, ..., scope = NULL, match = c("any", "all"
     all = seq_len(n) %in% idx & !seq_len(n) %in% idx[!hit],
     primary = {
       rank <- if("rank" %in% names(interp)) suppressWarnings(as.numeric(interp$rank)) else rep(NA_real_, nrow(interp))
-      # order within each timeseries: ranked interpretations first by rank, then by number
-      o <- order(idx, is.na(rank), rank, interp$number)
-      first <- o[!duplicated(idx[o])]
+      # ranks restart in each scope, so find the top interpretation of each
+      # scope of each timeseries: ranked first by rank, then by number
+      sc <- normalize_interp(interp$scope)
+      o <- order(idx, sc, is.na(rank), rank, interp$number)
+      grp <- paste(idx, sc, sep = "\r")
+      first <- o[!duplicated(grp[o])]
       seq_len(n) %in% idx[first][hit[first]]
     }
   )

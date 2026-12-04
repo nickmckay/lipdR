@@ -4,7 +4,13 @@
 \alias{filterByCompilation}
 \title{Filter a time series by compilation membership}
 \usage{
-filterByCompilation(ts, name, version = NULL, version.op = ">=")
+filterByCompilation(
+  ts,
+  name,
+  version = NULL,
+  version.op = ">=",
+  whole.dataset = FALSE
+)
 }
 \arguments{
 \item{ts}{A `lipd_ts` list or a `lipd_ts_tibble`.}
@@ -12,11 +18,20 @@ filterByCompilation(ts, name, version = NULL, version.op = ">=")
 \item{name}{Character. Compilation name to match (case-insensitive, partial match).}
 
 \item{version}{Optional. A version to compare compilation membership against. When
-`NULL` (default), entries are matched on `name` only.}
+`NULL` (default), entries are matched on `name` only.
+Versions may separate their parts with ".", "_" or "-" (LiPDverse writes them
+as "0_10_1"), so `"0_10_1"` and `"0.10.1"` are the same version.}
 
 \item{version.op}{Character. Comparison operator applied to `version`; one of
 `">="` (default), `">"`, `"=="`, `"<="`, `"<"`. For example, `version = "2",
 version.op = ">="` keeps entries in version 2 or greater of the compilation.}
+
+\item{whole.dataset}{Logical. Compilation membership is tagged on individual
+columns, usually the measured variables, so a dataset's depth, age and
+uncertainty columns are often untagged and are dropped by default (`FALSE`).
+With `TRUE`, every entry of a dataset is kept if any of its entries matches.
+Datasets are identified by `datasetId`, or by `dataSetName` when an entry has
+no `datasetId`.}
 }
 \value{
 A filtered object of the same class as `ts` (list in, list out; tibble in,
@@ -37,5 +52,7 @@ ts <- extractTs(readLipd())
 filterByCompilation(ts, "Temp12k")
 # only version 1.0.0 or greater
 filterByCompilation(ts, "Temp12k", version = "1.0.0", version.op = ">=")
+# every dataset in the current version, with its depth, age and other columns
+filterByCompilation(ts, "Temp12k", version = "1_0_0", whole.dataset = TRUE)
 }
 }
