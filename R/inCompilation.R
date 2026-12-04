@@ -20,8 +20,8 @@
 #'   columns, usually the measured variables, so a dataset's depth, age and
 #'   uncertainty columns are often untagged and are dropped by default (`FALSE`).
 #'   With `TRUE`, every entry of a dataset is kept if any of its entries matches.
-#'   Datasets are identified by `datasetId`, or by `dataSetName` when an entry has
-#'   no `datasetId`.
+#'   Entries are in the same dataset when they share a `datasetId`, or share a
+#'   `dataSetName` when either of them has no `datasetId`.
 #' @return A filtered object of the same class as `ts` (list in, list out; tibble in,
 #'   tibble out).
 #' @export
@@ -48,19 +48,20 @@ filterByCompilation <- function(ts, name, version = NULL, version.op = ">=", who
   }, logical(1))
 
   if(isTRUE(whole.dataset) && any(keep)){
-    dsKey <- vapply(tsList, function(entry){
-      id <- unlist(entry[["datasetId"]])
-      if(length(id) == 0 || is.na(id[1]) || !nzchar(id[1])){
-        dsn <- unlist(entry[["dataSetName"]])
-        if(length(dsn) == 0 || is.na(dsn[1]) || !nzchar(dsn[1])){
-          return(NA_character_)
-        }
-        return(paste0("dataSetName:", dsn[1]))
-      }
-      paste0("datasetId:", id[1])
-    }, character(1))
-    members <- unique(dsKey[keep & !is.na(dsKey)])
-    keep <- keep | (!is.na(dsKey) & dsKey %in% members)
+    first_string <- function(x){
+      x <- unlist(x)
+      if(length(x) == 0 || is.na(x[1]) || !nzchar(x[1])) NA_character_ else as.character(x[1])
+    }
+    ids <- vapply(tsList, function(entry) first_string(entry[["datasetId"]]), character(1))
+    dsn <- vapply(tsList, function(entry) first_string(entry[["dataSetName"]]), character(1))
+    # same dataset: the same datasetId, or the same dataSetName when either
+    # entry has no datasetId (two different known ids stay distinct)
+    memberIds <- unique(ids[keep & !is.na(ids)])
+    memberNames <- unique(dsn[keep & !is.na(dsn)])
+    memberNamesNoId <- unique(dsn[keep & is.na(ids) & !is.na(dsn)])
+    sameId <- !is.na(ids) & ids %in% memberIds
+    sameName <- !is.na(dsn) & ifelse(is.na(ids), dsn %in% memberNames, dsn %in% memberNamesNoId)
+    keep <- keep | sameId | sameName
   }
 
   out <- structure(tsList[keep], class = c("lipd_ts", class(list())))

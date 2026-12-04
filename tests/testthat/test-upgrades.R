@@ -208,6 +208,27 @@ test_that("filterByCompilation whole.dataset keeps a member dataset's other colu
   expect_equal(nrow(tib), 5)
 })
 
+test_that("whole.dataset matches by name when only one of the entries has an id", {
+  mk <- function(vn, ds, id = NULL, ver = NULL){
+    e <- list(dataSetName = ds, paleoData_variableName = vn, paleoData_values = 1:3,
+              paleoData_TSid = paste0(ds, vn, if(is.null(id)) "" else id), mode = "paleo")
+    if(!is.null(id)) e$datasetId <- id
+    if(!is.null(ver)){
+      e[["inCompilation1_compilationName"]] <- "Temp12k"
+      e[["inCompilation1_compilationVersion"]] <- ver
+    }
+    e
+  }
+  ts <- structure(list(
+    mk("d18O", "A", "idA", "1_0_1"), mk("depth", "A"),      # member has an id, depth doesn't
+    mk("Mg", "B", NULL, "1_0_1"), mk("depth", "B", "idB"),  # member has no id, depth does
+    mk("depth", "A", "idOther")                             # same name, different known id
+  ), class = c("lipd_ts", "list"))
+  tsid <- function(x) vapply(x, function(e) e$paleoData_TSid, character(1))
+  expect_equal(tsid(filterByCompilation(ts, "Temp12k", whole.dataset = TRUE)),
+               c("Ad18OidA", "Adepth", "BMg", "BdepthidB"))
+})
+
 test_that("print/summary work when a paleoData object has no measurement table", {
   L <- readLipd(test_path("ODP1098B13.lpd"))
   L$paleoData[[1]]$measurementTable <- NULL

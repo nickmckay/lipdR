@@ -30,8 +30,8 @@ version.op = ">="` keeps entries in version 2 or greater of the compilation.}
 columns, usually the measured variables, so a dataset's depth, age and
 uncertainty columns are often untagged and are dropped by default (`FALSE`).
 With `TRUE`, every entry of a dataset is kept if any of its entries matches.
-Datasets are identified by `datasetId`, or by `dataSetName` when an entry has
-no `datasetId`.}
+Entries are in the same dataset when they share a `datasetId`, or share a
+`dataSetName` when either of them has no `datasetId`.}
 }
 \value{
 A filtered object of the same class as `ts` (list in, list out; tibble in,
